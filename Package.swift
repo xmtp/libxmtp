@@ -1,23 +1,11 @@
 // swift-tools-version: 6.1
-import Foundation
 import PackageDescription
 
-// The release job records the versioned archive hash for SwiftPM.
-let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-let localFramework = "sdks/ios/Artifacts/XmtpSdkFFI.xcframework"
-let binary: Target
-if FileManager.default.fileExists(atPath: root.appendingPathComponent(localFramework).path) {
-    binary = .binaryTarget(name: "xmtp_sdkFFI", path: localFramework)
-} else {
-    let receipt = root.appendingPathComponent("sdks/ios/ReleaseArtifacts.json")
-    guard let data = try? Data(contentsOf: receipt),
-          let record = try? JSONSerialization.jsonObject(with: data) as? [String: String],
-          let url = record["url"], let checksum = record["sha256"]
-    else {
-        fatalError("Run dev/nix-shell 'just ios build' before building this checkout. A release needs ReleaseArtifacts.json.")
-    }
-    binary = .binaryTarget(name: "xmtp_sdkFFI", url: url, checksum: checksum)
-}
+let binary = Target.binaryTarget(
+    name: "xmtp_sdkFFI",
+    url: "https://github.com/xmtp/libxmtp/releases/download/libxmtp-ios-8.0.0/XmtpSdkFFI.zip",
+    checksum: "04a046972dbdafc7b9c4381663993da0ad5c6fb48a6b197f757fc76e76fde57a"
+)
 
 let package = Package(
     name: "XmtpSdk",
