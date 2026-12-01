@@ -105,7 +105,7 @@ services:
       retries: 20
 
   backend:
-    image: ghcr.io/xmtp/backend:8.0.0-rc4
+    image: ghcr.io/xmtp/backend:8.0.0-rc5
     restart: unless-stopped
     stop_grace_period: 30s
     depends_on:
