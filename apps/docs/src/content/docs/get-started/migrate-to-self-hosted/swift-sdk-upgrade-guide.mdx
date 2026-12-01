@@ -17,12 +17,11 @@ The examples below compare `main` at `cc878025dab2f93bca18b67fa9fca562a65f2247` 
 
 ## Install the recommended version
 
-Use Swift SDK **8.0.0** with backend **8.0.0-rc5**. Select the
-`ios-8.0.0` tag from `xmtp/libxmtp` and add the `XmtpSdk` product to your app:
+Use Swift SDK **8.0.0** with backend **8.0.0-rc5**. Select **Commit** in Xcode and enter the revision below from `xmtp/libxmtp`. Add the `XmtpSdk` product to your app. This revision installs the published 8.0.0 XCFramework.
 
 ```swift
 // In Package.dependencies:
-.package(url: "https://github.com/xmtp/libxmtp.git", revision: "ios-8.0.0")
+.package(url: "https://github.com/xmtp/libxmtp.git", revision: "d303b39d68b72e5d506bfdec712ecff6d429de49")
 
 // In your app target's dependencies:
 .product(name: "XmtpSdk", package: "libxmtp")

@@ -1,12 +1,13 @@
 {
   "version": "8.0.0",
-  "sourceCommit": "73636909ddabfae64e370375ef8227c58f2abc5a",
-  "libxmtpVersion": "1.12.0-dev",
+  "sourceCommit": "9d8d12a1cdab30de890a0edfe7c05659b9da3fc1",
+  "libxmtpVersion": "8.0.0",
   "sdks": {
     "ios": "8.0.0",
     "android": "8.0.0",
     "node-sdk": "8.0.0",
     "browser-sdk": "8.0.0",
-    "agent-sdk": "8.0.0"
+    "agent-sdk": "8.0.0",
+    "react-native-sdk": "8.0.0"
   }
 }
