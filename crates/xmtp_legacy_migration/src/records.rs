@@ -18,6 +18,31 @@ const GROUP_PAGE: i64 = 64;
 const MAX_ROW_BYTES: i64 = 64 * 1024 * 1024;
 const ELIGIBLE_GROUPS: &str =
     "FROM groups WHERE conversation_type IN (1, 2) AND membership_state IN (1, 2, 3, 5)";
+// implements: MIG-011
+const NORMALIZE_LEGACY_DMS: &str = "
+WITH members AS (
+    SELECT id,
+           unhex(substr(dm_id, 4, 64)) AS first_inbox,
+           unhex(substr(dm_id, 69, 64)) AS second_inbox
+    FROM groups
+    WHERE conversation_type = 2
+      AND membership_state IN (1, 2, 3, 5)
+      AND typeof(dm_id) = 'text'
+      AND length(CAST(dm_id AS BLOB)) = 132
+      AND substr(dm_id, 1, 3) = 'dm:'
+      AND substr(dm_id, 68, 1) = ':'
+), pairs AS (
+    SELECT id, first_inbox = second_inbox AS is_self,
+           'dm:' || lower(hex(min(first_inbox, second_inbox))) || ':' ||
+                    lower(hex(max(first_inbox, second_inbox))) AS canonical_id
+    FROM members
+    WHERE length(first_inbox) = 32 AND length(second_inbox) = 32
+)
+UPDATE groups
+SET dm_id = pairs.canonical_id,
+    membership_state = CASE WHEN pairs.is_self THEN 4 ELSE groups.membership_state END
+FROM pairs
+WHERE groups.id = pairs.id AND (pairs.is_self OR groups.dm_id != pairs.canonical_id);";
 // Deletion authority is stored; content type is decoded after row admission.
 /// The deleter of the earliest legacy tombstone that may delete `m`: same
 /// group, and its deleter is the author or a recorded super admin.
@@ -109,6 +134,8 @@ struct Consent {
     /// The DM id of the group a conversation row names, when it is a DM.
     #[diesel(sql_type = Nullable<Text>)]
     dm_id: Option<String>,
+    #[diesel(sql_type = Bool)]
+    eligible_dm: bool,
 }
 
 #[derive(QueryableByName)]
@@ -177,6 +204,10 @@ pub(crate) fn export(
     if oversized.count != 0 {
         return Err(invalid("stored group row exceeds the 64 MiB byte limit"));
     }
+    // Admit the original group fields before the private working
+    // copy normalizes DMs. Marking self-DMs Restored reuses the existing
+    // group and message eligibility filters, while still exporting consent.
+    diesel::sql_query(NORMALIZE_LEGACY_DMS).execute(conn)?;
     let mut after = Vec::new();
     loop {
         let page = diesel::sql_query(format!(
@@ -303,7 +334,8 @@ pub(crate) fn export(
     let mut by_peer: BTreeMap<String, Vec<ConsentSave>> = BTreeMap::new();
     // Each conversation row reads its DM's id with it, so no DM is held apart.
     for consent in diesel::sql_query(
-        "SELECT c.entity_type, c.state, c.entity, c.consented_at_ns, g.dm_id \
+        "SELECT c.entity_type, c.state, c.entity, c.consented_at_ns, g.dm_id, \
+         COALESCE(g.conversation_type = 2 AND g.membership_state IN (1, 2, 3, 5), 0) AS eligible_dm \
          FROM consent_records c LEFT JOIN groups g \
          ON c.entity_type = 1 AND g.id = unhex(c.entity) AND g.dm_id IS NOT NULL \
          ORDER BY c.entity_type, c.entity",
@@ -327,8 +359,22 @@ pub(crate) fn export(
             consented_at_ns: consent.consented_at_ns,
         };
         let peer = match (consent.entity_type, &own, &consent.dm_id) {
-            (1, Some(own), Some(dm_id)) => xmtp_archive::pre8::dm_peer(dm_id, &own.inbox_id)
-                .map(|peer| peer.to_ascii_lowercase()),
+            (1, Some(own), Some(dm_id)) => {
+                let own = &own.inbox_id;
+                let peer = xmtp_archive::pre8::dm_peer(dm_id, own).or_else(|| {
+                    // A valid DM now uses lowercase. Keep the historical exact
+                    // lookup for other groups and malformed legacy inbox IDs.
+                    let is_inbox = |id: &str| {
+                        id.len() == 64 && id.bytes().all(|byte| byte.is_ascii_hexdigit())
+                    };
+                    if !consent.eligible_dm || !is_inbox(own) {
+                        return None;
+                    }
+                    xmtp_archive::pre8::dm_peer(dm_id, &own.to_ascii_lowercase())
+                        .filter(|id| is_inbox(id))
+                });
+                peer.map(|peer| peer.to_ascii_lowercase())
+            }
             (1, ..) => None,
             _ => by_peer.contains_key(&entity).then_some(entity),
         };
