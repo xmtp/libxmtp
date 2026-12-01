@@ -14,7 +14,7 @@ on:
       scope:
         description: full (Android and iOS, bare and Expo) or android-smoke (Android bare app)
         type: choice
-        options: [full, android-smoke]
+        options: [full, android-smoke, rc5-release-compatibility]
         default: full
       package:
         description: auto (test on pull requests, release otherwise), test, or release
@@ -53,6 +53,7 @@ env:
   RN_DEBUG: ${{ inputs.debug == true }}
 jobs:
   components:
+    if: inputs.scope != 'rc5-release-compatibility'
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
@@ -204,3 +205,63 @@ jobs:
           platform: ${{ matrix.platform }}
           consumers: ${{ matrix.consumers }}
           artifact-prefix: react-native
+
+  rc5-release-compatibility:
+    name: Validate final SDK packages with the published RC5 backend
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'rc5-release-compatibility'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    env:
+      XMTP_BACKEND_IMAGE: ghcr.io/xmtp/backend@sha256:1207dde67af16fd88c4d60b1a20f3dea5f7a6be4ec42a17e965c8f578e2a1b9c
+    steps:
+      - name: Check out the isolated verification branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify the release source and test-only changes
+        shell: bash
+        run: |
+          git fetch --quiet --depth=2 origin 9d8d12a1cdab30de890a0edfe7c05659b9da3fc1
+          git diff --exit-code 9d8d12a1cdab30de890a0edfe7c05659b9da3fc1 HEAD -- . ':(exclude).github/workflows/test-react-native.yml' ':(exclude)dev/release-tools/check-800-rc5.mjs'
+      - name: Download the frozen Node and Agent rehearsal packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: '46731186809'
+          pattern: release-npm-{node,agent}-sdk
+          path: ${{ runner.temp }}/sdk-800-packages
+      - name: Set up Nix
+        uses: ./.github/actions/setup-nix
+        with:
+          cache-mode: read
+          github-token: ${{ github.token }}
+      - name: Start the disposable RC5 backend
+        run: |
+          dev/nix-shell --shell js-node --command dev/docker/up backend
+          source dev/docker/load-env
+          cid=$(docker compose -f dev/docker/compose.yml -p "$XMTP_COMPOSE_PROJECT" ps -q backend)
+          test "$(docker inspect --format '{{.Config.Image}}' "$cid")" = "$XMTP_BACKEND_IMAGE"
+          echo "Verified RC5 image $XMTP_BACKEND_IMAGE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Install the retained packages in a clean consumer
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/sdk-800-packages"
+          consumer="$RUNNER_TEMP/sdk-800-app"
+          mkdir "$consumer"
+          cp dev/release-tools/check-800-rc5.mjs "$consumer/check.mjs"
+          echo '{"name":"sdk-800-compatibility","version":"1.0.0","private":true,"type":"module"}' > "$consumer/package.json"
+          for sdk in node agent; do
+            tar -xOf "$root/release-npm-$sdk-sdk/package.tgz" package/package.json |
+              jq -e --arg name "@xmtp/$sdk-sdk" '.name == $name and .version == "8.0.0"' >/dev/null
+          done
+          dev/nix-shell --shell js-node --command npm install --prefix "$consumer" --ignore-scripts --no-audit --no-fund "$root/release-npm-node-sdk/package.tgz" "$root/release-npm-agent-sdk/package.tgz"
+      - name: Verify messages, encrypted reopen, cursor replay and legacy import
+        shell: bash
+        run: |
+          set -euo pipefail
+          source dev/docker/load-env
+          dev/nix-shell --shell js-node --command node "$RUNNER_TEMP/sdk-800-app/check.mjs" "$PWD/crates/xmtp_legacy_migration/fixtures/react-native-5.7.0" "$XMTP_BACKEND_URL" | tee -a "$GITHUB_STEP_SUMMARY"
