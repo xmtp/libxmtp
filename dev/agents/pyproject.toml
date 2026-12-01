@@ -10,3 +10,8 @@ dependencies = [
   "uvicorn>=0.53,<0.54",
   "serena-agent @ git+https://github.com/oraios/serena@18fa47bfccd9c27d05910a0ea12918276f1a6521",
 ]
+
+[tool.uv]
+# Serena pins an older vulnerable urllib3 version. Keep its tested commit while
+# applying the compatible security release from the same major version line.
+override-dependencies = ["urllib3==2.8.0"]
