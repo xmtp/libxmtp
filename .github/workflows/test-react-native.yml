@@ -14,7 +14,7 @@ on:
       scope:
         description: full (Android and iOS, bare and Expo) or android-smoke (Android bare app)
         type: choice
-        options: [full, android-smoke, rc5-release-compatibility]
+        options: [full, android-smoke, rc5-release-compatibility, public-800-consumers]
         default: full
       package:
         description: auto (test on pull requests, release otherwise), test, or release
@@ -53,7 +53,7 @@ env:
   RN_DEBUG: ${{ inputs.debug == true }}
 jobs:
   components:
-    if: inputs.scope != 'rc5-release-compatibility'
+    if: inputs.scope != 'rc5-release-compatibility' && inputs.scope != 'public-800-consumers'
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
@@ -265,3 +265,149 @@ jobs:
           set -euo pipefail
           source dev/docker/load-env
           dev/nix-shell --shell js-node --command node "$RUNNER_TEMP/sdk-800-app/check.mjs" "$PWD/crates/xmtp_legacy_migration/fixtures/react-native-5.7.0" "$XMTP_BACKEND_URL" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  sdk-public-install-linux:
+    name: Verify public npm and Maven releases
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'public-800-consumers'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Check out the frozen source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 9d8d12a1cdab30de890a0edfe7c05659b9da3fc1
+          persist-credentials: false
+      - name: Fetch the live run's plan, packages, signed Maven bytes, and testing APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46739974149
+          pattern: '{sdk-release-plan,release-npm-*,android-maven-bundle,android-example-apk}'
+          path: ${{ runner.temp }}/receipts
+      - name: Check the frozen plan
+        run: |
+          jq -e '.version == "8.0.0" and .kind == "final" and .sourceSha == "9d8d12a1cdab30de890a0edfe7c05659b9da3fc1"' "$RUNNER_TEMP/receipts/sdk-release-plan/release-plan.json"
+      - name: Set up Nix
+        uses: ./.github/actions/setup-nix
+        with:
+          cache-mode: read
+          github-token: ${{ github.token }}
+      - name: Verify each public npm package and latest channel against its retained tarball
+        shell: bash
+        run: |
+          set -euo pipefail
+          for sdk in node browser agent react-native; do
+            pkg="@xmtp/$sdk-sdk"
+            tarball="$RUNNER_TEMP/receipts/release-npm-$sdk-sdk/package.tgz"
+            expected="sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
+            curl --fail --silent --show-error "https://registry.npmjs.org/$pkg" -o "$RUNNER_TEMP/$sdk.json"
+            jq -e --arg digest "$expected" '.["dist-tags"].latest == "8.0.0" and .versions["8.0.0"].dist.integrity == $digest' "$RUNNER_TEMP/$sdk.json"
+            echo "$pkg@8.0.0 latest; $expected" >> "$GITHUB_STEP_SUMMARY"
+          done
+          jq -e '.versions["8.0.0"].dependencies["@xmtp/node-sdk"] == "8.0.0"' "$RUNNER_TEMP/agent.json"
+      - name: Install the four public npm SDKs in a fresh project and check their entry points
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/public-npm"
+          mkdir "$app"
+          echo '{"name":"xmtp-sdk-public-consumer","private":true,"version":"1.0.0","type":"module"}' > "$app/package.json"
+          dev/nix-shell --shell js-node --command npm install --prefix "$app" --registry https://registry.npmjs.org --ignore-scripts --no-audit --no-fund @xmtp/node-sdk@8.0.0 @xmtp/browser-sdk@8.0.0 @xmtp/agent-sdk@8.0.0 @xmtp/react-native-sdk@8.0.0
+          cat > "$app/check.mjs" <<'JS'
+          import assert from 'node:assert/strict';
+          import { existsSync } from 'node:fs';
+          import { fileURLToPath } from 'node:url';
+          import { sdkVersion } from '@xmtp/node-sdk';
+          import { Agent } from '@xmtp/agent-sdk';
+          import { sdkVersion as browserVersion, TextCodec } from '@xmtp/browser-sdk';
+          assert.equal(sdkVersion(), '8.0.0');
+          assert.equal(browserVersion(), '8.0.0');
+          assert.equal(typeof Agent.create, 'function');
+          const codec = new TextCodec();
+          assert.equal(codec.decode(codec.encode('public 8.0.0')), 'public 8.0.0');
+          // Execution of the native entry point is covered by the live iOS and Android installed-app jobs.
+          assert.ok(existsSync(fileURLToPath(import.meta.resolve('@xmtp/react-native-sdk'))));
+          JS
+          dev/nix-shell --shell js-node --command node "$app/check.mjs"
+      - name: Verify the public Maven artifacts and GitHub testing APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/receipts/android-maven-bundle/org/xmtp/android/8.0.0"
+          result=$(dev/nix-shell --shell js-node --command python3.11 dev/check_maven_release.py "$dir" 8.0.0)
+          test "$result" = existing
+          apk=xmtp-messenger-8.0.0.apk
+          curl -fsSL "https://github.com/xmtp/libxmtp/releases/download/android-8.0.0/$apk" -o "$RUNNER_TEMP/public.apk"
+          cmp "$RUNNER_TEMP/public.apk" "$RUNNER_TEMP/receipts/android-example-apk/$apk"
+          sha256sum "$dir/android-8.0.0.aar" "$RUNNER_TEMP/public.apk" >> "$GITHUB_STEP_SUMMARY"
+      - name: Resolve the public AAR in a clean Gradle consumer
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/public-maven"
+          mkdir "$dir"
+          echo "rootProject.name = 'xmtp-public-consumer'" > "$dir/settings.gradle"
+          cat > "$dir/build.gradle" <<'GRADLE'
+          repositories { mavenCentral() }
+          configurations { sdk { transitive = false } }
+          dependencies { sdk 'org.xmtp:android:8.0.0@aar' }
+          tasks.register('resolveSdk') {
+            doLast {
+              def aar = configurations.sdk.singleFile
+              assert aar.name == 'android-8.0.0.aar'
+              copy { from aar; into layout.buildDirectory.dir('resolved') }
+            }
+          }
+          GRADLE
+          dev/nix-shell --shell android --command sdks/android/gradlew --project-dir "$dir" --no-daemon resolveSdk
+          cmp "$dir/build/resolved/android-8.0.0.aar" "$RUNNER_TEMP/receipts/android-maven-bundle/org/xmtp/android/8.0.0/android-8.0.0.aar"
+
+  sdk-public-install-swift:
+    name: Install SwiftPM from the public 8.0.0 tag
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'public-800-consumers'
+    runs-on: warp-macos-26-arm64-6x
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the public Swift product
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: refs/tags/ios-8.0.0
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify source relationship and public binary receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          source=9d8d12a1cdab30de890a0edfe7c05659b9da3fc1
+          test "$(git rev-parse HEAD^)" = "$source" || test "$(git rev-parse HEAD)" = "$source"
+          git diff --exit-code "$source" HEAD -- . ':(exclude)Package.swift' ':(exclude)sdks/ios/ReleaseArtifacts.json' ':(exclude)sdks/ios/Sources/XmtpSdk'
+          url=https://github.com/xmtp/libxmtp/releases/download/libxmtp-ios-8.0.0/XmtpSdkFFI.zip
+          curl -fsSL "$url" -o "$RUNNER_TEMP/XmtpSdkFFI.zip"
+          digest=$(shasum -a 256 "$RUNNER_TEMP/XmtpSdkFFI.zip" | cut -d' ' -f1)
+          jq -e --arg url "$url" --arg sha "$source" --arg digest "$digest" '.version == "8.0.0" and .sourceSha == $sha and .url == $url and .sha256 == $digest' sdks/ios/ReleaseArtifacts.json
+          echo "XmtpSdkFFI.zip sha256 $digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Set up Nix
+        uses: ./.github/actions/setup-nix
+        with:
+          cache-mode: read
+          github-token: ${{ github.token }}
+      - name: Build and execute a clean public SwiftPM consumer
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/public-swift"
+          mkdir -p "$dir/Sources/Consumer"
+          cat > "$dir/Package.swift" <<'SWIFT'
+          // swift-tools-version: 6.1
+          import PackageDescription
+          let package = Package(name: "Consumer", platforms: [.macOS(.v15)],
+            dependencies: [.package(url: "https://github.com/xmtp/libxmtp.git", revision: "ios-8.0.0")],
+            targets: [.executableTarget(name: "Consumer", dependencies: [.product(name: "XmtpSdk", package: "libxmtp")])])
+          SWIFT
+          printf '%s\n' 'import XmtpSdk' 'precondition(sdkVersion() == "8.0.0")' > "$dir/Sources/Consumer/main.swift"
+          dev/nix-shell --shell ios --command swift run --package-path "$dir" Consumer
