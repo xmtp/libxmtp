@@ -301,9 +301,9 @@ async fn legacy_migration_imports_into_empty_and_populated_stores_and_retries() 
 
 // The real database from @xmtp/react-native-sdk 5.7.0 converts and imports
 // into a client with its group metadata, messages, and consent.
-// verifies: MIG-001
+// verifies: MIG-001, MIG-002, MIG-009, MIG-011
 #[xmtp_common::test(unwrap_try = true)]
-async fn react_native_5_7_0_database_imports_into_a_client() {
+async fn react_native_5_7_0_database_with_legacy_dms_imports_into_a_client() {
     let fixture = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../xmtp_legacy_migration/fixtures/react-native-5.7.0"
@@ -316,15 +316,50 @@ async fn react_native_5_7_0_database_imports_into_a_client() {
         let name = format!("react-native-5.7.0.db3{suffix}");
         std::fs::copy(format!("{fixture}/{name}"), directory.path().join(name))?;
     }
+    let source = directory.path().join("react-native-5.7.0.db3");
+    let salt = directory
+        .path()
+        .join("react-native-5.7.0.db3.sqlcipher_salt");
+    let database_key = text(&expected["databaseKeyHex"]);
+    let owner = text(&expected["messages"][0]["senderInboxId"]);
+    let peer = "ab".repeat(32);
+    assert!(peer < owner);
+    let message_id = text(&expected["messages"][0]["id"]);
+    {
+        let mut db = SqliteConnection::establish(source.to_str().unwrap())?;
+        db.batch_execute(&format!(
+            "PRAGMA key=\"x'{database_key}'\"; PRAGMA cipher_plaintext_header_size=32; \
+             PRAGMA cipher_salt=\"x'{}'\";",
+            std::fs::read_to_string(&salt)?
+        ))?;
+        db.batch_execute("UPDATE identity SET inbox_id = upper(inbox_id)")?;
+        for (marker, second) in [("11", peer.to_uppercase()), ("22", owner.clone())] {
+            let group = marker.repeat(16);
+            let message = marker.repeat(32);
+            // The valid pair is reversed and uppercase. In the self-DM the same
+            // inbox appears in both uppercase and lowercase spellings.
+            let pair = format!("dm:{}:{second}", owner.to_uppercase());
+            db.batch_execute(&format!(
+                "INSERT INTO groups(id, created_at_ns, membership_state, installations_last_checked,
+                    added_by_inbox_id, conversation_type, dm_id)
+                 VALUES (x'{group}', 1, 1, 0, '{owner}', 2, '{pair}');
+                 INSERT INTO group_messages(id, group_id, decrypted_message_bytes, sent_at_ns, kind,
+                    sender_installation_id, sender_inbox_id, delivery_status, content_type,
+                    version_major, version_minor, authority_id, originator_id, sequence_id)
+                 SELECT x'{message}', x'{group}', decrypted_message_bytes, sent_at_ns, kind,
+                    sender_installation_id, sender_inbox_id, delivery_status, content_type,
+                    version_major, version_minor, authority_id, originator_id, sequence_id
+                 FROM group_messages WHERE id=x'{message_id}';
+                 INSERT INTO consent_records VALUES (1, 2, '{group}', 42);"
+            ))?;
+        }
+    }
+    let source_before = std::fs::read(&source)?;
+    let salt_before = std::fs::read(&salt)?;
     let output = directory.path().join("migration.xmtp");
-    prepare_migration_archive(PrepareMigrationArchiveArgs {
-        database_path: directory
-            .path()
-            .join("react-native-5.7.0.db3")
-            .to_str()
-            .unwrap()
-            .into(),
-        database_key: Some(hex::decode(text(&expected["databaseKeyHex"]))?),
+    let report = prepare_migration_archive(PrepareMigrationArchiveArgs {
+        database_path: source.to_str().unwrap().into(),
+        database_key: Some(hex::decode(database_key)?),
         archive_key: KEY.to_vec(),
         output_path: output.to_str().unwrap().into(),
     })
@@ -333,6 +368,65 @@ async fn react_native_5_7_0_database_imports_into_a_client() {
     tester!(destination, disable_workers);
     let mut importer = ArchiveImporter::from_file(&output, &KEY).await?;
     insert_importer(&mut importer, &destination.context).await?;
+
+    assert_eq!(
+        (
+            report.group_count,
+            report.message_count,
+            report.consent_count
+        ),
+        (2, 3, 4)
+    );
+    assert_eq!(std::fs::read(&source)?, source_before);
+    assert_eq!(std::fs::read(&salt)?, salt_before);
+    let restored_dms: Vec<_> = destination.db().raw_query(|conn| {
+        groups::table
+            .filter(groups::membership_state.eq(GroupMembershipState::Restored as i32))
+            .filter(groups::dm_id.is_not_null())
+            .select((groups::id, groups::dm_id))
+            .load::<(xmtp_proto::types::GroupId, Option<String>)>(conn)
+    })?;
+    assert_eq!(
+        restored_dms,
+        [("11".repeat(16).parse()?, Some(format!("dm:{peer}:{owner}")))]
+    );
+    let valid_dm_id: xmtp_proto::types::GroupId = "11".repeat(16).parse()?;
+    let dm_messages: Vec<_> = destination.db().raw_query(|conn| {
+        group_messages::table
+            .filter(group_messages::group_id.eq(&valid_dm_id))
+            .select(StoredGroupMessage::as_select())
+            .load(conn)
+    })?;
+    assert_eq!(dm_messages.len(), 1);
+    assert_eq!(hex::encode(&dm_messages[0].id), "11".repeat(32));
+    assert_eq!(
+        hex::encode(&dm_messages[0].decrypted_message_bytes),
+        text(&expected["messages"][0]["encodedContentHex"])
+    );
+    let consent = |inbox: &str| {
+        destination
+            .db()
+            .consent_row(&xmtp_db::consent_record::ConsentKey::inbox(inbox))
+    };
+    assert_eq!(
+        consent(&peer)?.expect("peer consent").state,
+        ConsentState::Denied
+    );
+    assert!(
+        consent(&owner)?.is_none(),
+        "a self-DM has no peer to consent to"
+    );
+    let self_consent =
+        xmtp_db::consent_record::ConsentKey::parse(ConsentType::ConversationId, &"22".repeat(16))
+            .expect("legacy conversation ID");
+    assert_eq!(
+        destination
+            .db()
+            .consent_row(&self_consent)?
+            .expect("self-DM conversation consent")
+            .state,
+        ConsentState::Denied
+    );
 
     let [record] = expected["groups"].as_array().expect("groups").as_slice() else {
         panic!("the fixture has one group");

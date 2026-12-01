@@ -266,7 +266,7 @@ The eligibility table defines the exported set. An empty explicit selection sele
 
 Expiry is the absolute deadline assigned under META-050, not one recalculated from group settings at restore time. Settings may have changed after a message was sent. The `expires_at_ns` and `expiry_known` fields in `GroupMessageSave` distinguish a known deadline, known absence of a deadline, and missing historical information.
 
-Legacy conversion uses the same selection and required-record rules. MIG-005 permits absent optional metadata when legacy decoding fails. Ordinary SDK database export retains the strict metadata failure rule.
+Legacy conversion uses the same selection and required-record rules. For legacy conversion, the MESSAGES selection excludes the self-DMs and their messages identified by MIG-011. MIG-005 permits absent optional metadata when legacy decoding fails. Ordinary SDK database export retains the strict metadata failure rule.
 
 | ID | Title | Requirement | Why |
 | --- | --- | --- | --- |

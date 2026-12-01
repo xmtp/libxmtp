@@ -24,8 +24,11 @@ async fn oversized_group_rows_fail_without_publishing() {
         ),
         ("dm_id", format!("dm_id=printf('%.*c', {}, 'd')", LIMIT + 1)),
         (
-            "paused_for_version with embedded NULs",
-            format!("paused_for_version=CAST(zeroblob({}) AS TEXT)", LIMIT + 1),
+            "oversized self-DM before exclusion",
+            format!(
+                "conversation_type=2, dm_id='dm:{OWNER}:{OWNER}', paused_for_version=CAST(zeroblob({}) AS TEXT)",
+                LIMIT + 1
+            ),
         ),
         (
             "combined group fields",
