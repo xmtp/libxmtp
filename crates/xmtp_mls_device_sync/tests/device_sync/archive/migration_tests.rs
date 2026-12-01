@@ -301,7 +301,7 @@ async fn legacy_migration_imports_into_empty_and_populated_stores_and_retries() 
 
 // The real database from @xmtp/react-native-sdk 5.7.0 converts and imports
 // into a client with its group metadata, messages, and consent.
-// verifies: MIG-001
+// verifies: MIG-001, MIG-002, MIG-009, MIG-011
 #[xmtp_common::test(unwrap_try = true)]
 async fn react_native_5_7_0_database_with_legacy_dms_imports_into_a_client() {
     let fixture = concat!(
@@ -332,6 +332,7 @@ async fn react_native_5_7_0_database_with_legacy_dms_imports_into_a_client() {
              PRAGMA cipher_salt=\"x'{}'\";",
             std::fs::read_to_string(&salt)?
         ))?;
+        db.batch_execute("UPDATE identity SET inbox_id = upper(inbox_id)")?;
         for (marker, second) in [("11", peer.to_uppercase()), ("22", owner.clone())] {
             let group = marker.repeat(16);
             let message = marker.repeat(32);
@@ -380,7 +381,7 @@ async fn react_native_5_7_0_database_with_legacy_dms_imports_into_a_client() {
     assert_eq!(std::fs::read(&salt)?, salt_before);
     let restored_dms: Vec<_> = destination.db().raw_query(|conn| {
         groups::table
-            .filter(groups::membership_state.eq(GroupMembershipState::Restored))
+            .filter(groups::membership_state.eq(GroupMembershipState::Restored as i32))
             .filter(groups::dm_id.is_not_null())
             .select((groups::id, groups::dm_id))
             .load::<(xmtp_proto::types::GroupId, Option<String>)>(conn)
@@ -414,6 +415,17 @@ async fn react_native_5_7_0_database_with_legacy_dms_imports_into_a_client() {
     assert!(
         consent(&owner)?.is_none(),
         "a self-DM has no peer to consent to"
+    );
+    let self_consent =
+        xmtp_db::consent_record::ConsentKey::parse(ConsentType::ConversationId, &"22".repeat(16))
+            .expect("legacy conversation ID");
+    assert_eq!(
+        destination
+            .db()
+            .consent_row(&self_consent)?
+            .expect("self-DM conversation consent")
+            .state,
+        ConsentState::Denied
     );
 
     let [record] = expected["groups"].as_array().expect("groups").as_slice() else {
