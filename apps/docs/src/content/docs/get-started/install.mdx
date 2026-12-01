@@ -9,51 +9,50 @@ Install the SDK for your platform. All SDKs use a backend URL. See [Create a cli
 
 ## Install a package
 
-Use **8.0.0-rc4** for Browser, Node, React Native, Android, iOS, and Agent clients. Use
-`ghcr.io/xmtp/backend:8.0.0-rc4` for the backend. Pin the exact release candidate
-version. The published Browser 7 and Node 6 packages use an earlier backend API.
+Use **8.0.0** for Browser, Node, React Native, Android, iOS, and Agent clients. Use
+`ghcr.io/xmtp/backend:8.0.0-rc5` for the backend. Pin the exact SDK and backend versions. The published Browser 7 and Node 6 packages use an earlier backend API.
 
 ### Browser, Node, React Native, and Agent packages
 
 Use the package for your platform:
 
-| Platform     | Package                            |
-| ------------ | ---------------------------------- |
-| Browser      | `@xmtp/browser-sdk@8.0.0-rc4`      |
-| Node         | `@xmtp/node-sdk@8.0.0-rc4`         |
-| React Native | `@xmtp/react-native-sdk@8.0.0-rc4` |
-| Agent        | `@xmtp/agent-sdk@8.0.0-rc4`        |
+| Platform     | Package                        |
+| ------------ | ------------------------------ |
+| Browser      | `@xmtp/browser-sdk@8.0.0`      |
+| Node         | `@xmtp/node-sdk@8.0.0`         |
+| React Native | `@xmtp/react-native-sdk@8.0.0` |
+| Agent        | `@xmtp/agent-sdk@8.0.0`        |
 
 Run one command from your app directory. These commands install the Browser SDK.
 For Node, React Native, or Agent, replace the entire package specifier
-`@xmtp/browser-sdk@8.0.0-rc4` with its package and version from the table.
+`@xmtp/browser-sdk@8.0.0` with its package and version from the table.
 
 <Tabs syncKey="pkg">
 <TabItem label="npm">
 
 ```sh
-npm install --save-exact @xmtp/browser-sdk@8.0.0-rc4
+npm install --save-exact @xmtp/browser-sdk@8.0.0
 ```
 
 </TabItem>
 <TabItem label="pnpm">
 
 ```sh
-pnpm add --save-exact @xmtp/browser-sdk@8.0.0-rc4
+pnpm add --save-exact @xmtp/browser-sdk@8.0.0
 ```
 
 </TabItem>
 <TabItem label="yarn">
 
 ```sh
-yarn add --exact @xmtp/browser-sdk@8.0.0-rc4
+yarn add --exact @xmtp/browser-sdk@8.0.0
 ```
 
 </TabItem>
 <TabItem label="bun">
 
 ```sh
-bun add --exact @xmtp/browser-sdk@8.0.0-rc4
+bun add --exact @xmtp/browser-sdk@8.0.0
 ```
 
 </TabItem>
@@ -75,7 +74,7 @@ android {
     }
 }
 dependencies {
-    implementation("org.xmtp:android:8.0.0-rc4")
+    implementation("org.xmtp:android:8.0.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
 ```
@@ -85,13 +84,13 @@ the same release. An older network SDK cannot use this backend.
 
 ### Swift package
 
-Add [libxmtp](https://github.com/xmtp/libxmtp) as a Swift package in Xcode. Select
-the `ios-8.0.0-rc4` tag and add the `XmtpSdk` product to your app. For a Swift
-package, add these dependency and target entries:
+Add [libxmtp](https://github.com/xmtp/libxmtp) as a Swift package in Xcode. Choose **Commit**, enter the revision below, and add the `XmtpSdk` product to your app. The original `ios-8.0.0` tag fails during remote SwiftPM resolution. This revision uses the published 8.0.0 XCFramework.
+
+In a Swift package, use these dependency and target entries.
 
 ```swift
 // In Package.dependencies:
-.package(url: "https://github.com/xmtp/libxmtp.git", revision: "ios-8.0.0-rc4")
+.package(url: "https://github.com/xmtp/libxmtp.git", revision: "d303b39d68b72e5d506bfdec712ecff6d429de49")
 
 // In your app target's dependencies:
 .product(name: "XmtpSdk", package: "libxmtp")
