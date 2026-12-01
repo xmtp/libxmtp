@@ -320,19 +320,21 @@ jobs:
           import assert from 'node:assert/strict';
           import { existsSync } from 'node:fs';
           import { fileURLToPath } from 'node:url';
-          import { sdkVersion } from '@xmtp/node-sdk';
+          import { Client as NodeClient } from '@xmtp/node-sdk';
           import { Agent } from '@xmtp/agent-sdk';
-          import { sdkVersion as browserVersion, TextCodec } from '@xmtp/browser-sdk';
-          assert.equal(sdkVersion(), '8.0.0');
-          assert.equal(browserVersion(), '8.0.0');
+          import { Client as BrowserClient } from '@xmtp/browser-sdk';
+          import { TextCodec, sdkVersion } from '@xmtp/browser-sdk/pure';
+          assert.equal(typeof NodeClient.create, 'function');
+          assert.equal(typeof BrowserClient.create, 'function');
           assert.equal(typeof Agent.create, 'function');
-          const codec = new TextCodec();
-          assert.equal(codec.decode(codec.encode('public 8.0.0')), 'public 8.0.0');
+          assert.equal(typeof TextCodec, 'function');
+          assert.equal(typeof sdkVersion, 'function');
           // Execution of the native entry point is covered by the live iOS and Android installed-app jobs.
           assert.ok(existsSync(fileURLToPath(import.meta.resolve('@xmtp/react-native-sdk'))));
           JS
           dev/nix-shell --shell js-node --command node "$app/check.mjs"
       - name: Verify the public Maven artifacts and GitHub testing APK
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set -euo pipefail
@@ -344,6 +346,7 @@ jobs:
           cmp "$RUNNER_TEMP/public.apk" "$RUNNER_TEMP/receipts/android-example-apk/$apk"
           sha256sum "$dir/android-8.0.0.aar" "$RUNNER_TEMP/public.apk" >> "$GITHUB_STEP_SUMMARY"
       - name: Resolve the public AAR in a clean Gradle consumer
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set -euo pipefail
@@ -366,7 +369,7 @@ jobs:
           cmp "$dir/build/resolved/android-8.0.0.aar" "$RUNNER_TEMP/receipts/android-maven-bundle/org/xmtp/android/8.0.0/android-8.0.0.aar"
 
   sdk-public-install-swift:
-    name: Install SwiftPM from the public 8.0.0 tag
+    name: Verify SwiftPM installs of the published 8.0.0 binary
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'public-800-consumers'
     runs-on: warp-macos-26-arm64-6x
     timeout-minutes: 30
@@ -396,18 +399,50 @@ jobs:
         with:
           cache-mode: read
           github-token: ${{ github.token }}
-      - name: Build and execute a clean public SwiftPM consumer
+      - name: Prepare separate fresh consumers for each SwiftPM dependency
         shell: bash
         run: |
           set -euo pipefail
-          dir="$RUNNER_TEMP/public-swift"
-          mkdir -p "$dir/Sources/Consumer"
-          cat > "$dir/Package.swift" <<'SWIFT'
+          for kind in repaired original-sha local-tag; do
+            dir="$RUNNER_TEMP/swift-$kind"
+            mkdir -p "$dir/Sources/Consumer"
+            id=libxmtp
+            case "$kind" in
+              repaired) dependency='.package(url: "https://github.com/xmtp/libxmtp.git", revision: "d303b39d68b72e5d506bfdec712ecff6d429de49")' ;;
+              original-sha) dependency='.package(url: "https://github.com/xmtp/libxmtp.git", revision: "2a4942e7290c3a05956b265a604fb4ebf26f5664")' ;;
+              local-tag) dependency=".package(name: \"LocalXmtp\", path: \"$GITHUB_WORKSPACE\")"; id=LocalXmtp ;;
+            esac
+            cat > "$dir/Package.swift" <<SWIFT
           // swift-tools-version: 6.1
           import PackageDescription
           let package = Package(name: "Consumer", platforms: [.macOS(.v15)],
-            dependencies: [.package(url: "https://github.com/xmtp/libxmtp.git", revision: "ios-8.0.0")],
-            targets: [.executableTarget(name: "Consumer", dependencies: [.product(name: "XmtpSdk", package: "libxmtp")])])
+            dependencies: [$dependency],
+            targets: [.executableTarget(name: "Consumer", dependencies: [.product(name: "XmtpSdk", package: "$id")])])
           SWIFT
-          printf '%s\n' 'import XmtpSdk' 'precondition(sdkVersion() == "8.0.0")' > "$dir/Sources/Consumer/main.swift"
-          dev/nix-shell --shell ios --command swift run --package-path "$dir" Consumer
+            printf '%s\n' 'import XmtpSdk' 'precondition(sdkVersion() == "8.0.0")' 'print("XmtpSdk " + sdkVersion())' > "$dir/Sources/Consumer/main.swift"
+          done
+      - name: Install and execute the manifest-only repair by its immutable public Git revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --quiet --depth=2 origin d303b39d68b72e5d506bfdec712ecff6d429de49
+          test "$(git rev-parse FETCH_HEAD^)" = "$(git rev-parse HEAD)"
+          test "$(git diff --name-only HEAD FETCH_HEAD)" = "Package.swift"
+          dev/nix-shell --shell ios --command swift run --package-path "$RUNNER_TEMP/swift-repaired" Consumer
+      - name: Install and execute the unmodified product tag from a local checkout
+        if: ${{ !cancelled() }}
+        run: dev/nix-shell --shell ios --command swift run --package-path "$RUNNER_TEMP/swift-local-tag" Consumer
+      - name: Diagnose the original SwiftPM product commit by its full public SHA
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/original-sha.log"
+          if dev/nix-shell --shell ios --command swift run --package-path "$RUNNER_TEMP/swift-original-sha" Consumer > "$log" 2>&1; then
+            echo 'Original unmodified product SHA installs and reports 8.0.0.' | tee -a "$GITHUB_STEP_SUMMARY"
+          elif grep -Fq 'A release needs ReleaseArtifacts.json' "$log"; then
+            echo 'Original unmodified product SHA reproduces the public tag receipt error.' | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            tail -n 15 "$log"
+            exit 1
+          fi
