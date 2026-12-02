@@ -1,0 +1,32 @@
+// Check the version comparison in dependency-floors.gradle. Update the cases
+// when a floor changes.
+tasks.register('checkDependencyFloors') {
+    description = 'Checks which versions dependency-floors.gradle raises.'
+    def below = gradle.dependencyFloorBelow
+    doLast {
+        def cases = [
+            ['io.netty', '4.1.110.Final', true],
+            ['io.netty', '4.1.137.CR1', true],
+            ['io.netty', '4.1.137-dev1', true],
+            ['io.netty', '4.1.137.Final-SNAPSHOT', true],
+            ['io.netty', '4.1.137.Final', false],
+            ['io.netty', '4.1.141.Final', false],
+            ['io.netty', '4.2.0.Final', false],
+            ['org.bouncycastle', '1', true],
+            ['org.bouncycastle', '1.80.2', true],
+            ['org.bouncycastle', '1.85-beta1', true],
+            ['org.bouncycastle', '1.85.nightly', true],
+            ['org.bouncycastle', '1.85.2', false],
+            ['org.bouncycastle', '1.86', false],
+            ['org.freemarker', '2.3.32', true],
+            ['org.freemarker', '2.3.35-rc1', true],
+            ['org.freemarker', '2.3.35', false],
+            ['org.freemarker', '2.3.36', false],
+            ['com.example', '1.0', false],
+        ]
+        def wrong = cases.findAll { group, version, raised -> below(group, version) != raised }
+        if (wrong) {
+            throw new GradleException("dependency-floors.gradle compares these versions wrongly: ${wrong}")
+        }
+    }
+}

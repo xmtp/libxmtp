@@ -18,7 +18,7 @@ _env := ". " + root + "/dev/docker/load-env"
 # The JVM tests run once, in the debug variant: the release variant is not
 # minified and loads the same host library, so a second run proves nothing new.
 check: build _test-host
-  {{ _env }} && JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Djna.library.path={{ root }}/sdks/android/.build/test-host/lib" ./gradlew -p . build -x :library:testReleaseUnitTest :library:assembleDebugAndroidTest ${CI:+--build-cache} --dependency-verification=strict --no-daemon --stacktrace
+  {{ _env }} && JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Djna.library.path={{ root }}/sdks/android/.build/test-host/lib" ./gradlew -p . build checkDependencyFloors -x :library:testReleaseUnitTest :library:assembleDebugAndroidTest ${CI:+--build-cache} --dependency-verification=strict --no-daemon --stacktrace
   just android check-packages
 
 # Verify JNI stripping in the built debug and release AARs.

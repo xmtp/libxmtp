@@ -14,6 +14,8 @@ def pins = new Properties()
 file('gradle/toolchain.properties').withInputStream { pins.load(it) }
 rootProject.ext.androidToolchain = pins
 
+apply from: 'gradle/dependency-floors-check.gradle'
+
 group = "org.xmtp"
 // version is read from gradle.properties
 

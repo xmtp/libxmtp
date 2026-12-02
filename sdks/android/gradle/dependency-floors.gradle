@@ -19,6 +19,7 @@ def below = { String group, String version ->
     def difference = [a, b].transpose().collect { x, y -> x <=> y }.find { it != 0 } ?: 0
     difference < 0 || (difference == 0 && (a.size() < b.size() || !release(version)))
 }
+gradle.ext.dependencyFloorBelow = below
 
 gradle.allprojects { project ->
     [project.buildscript.configurations, project.configurations].each { container ->

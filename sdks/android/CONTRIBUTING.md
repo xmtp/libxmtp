@@ -81,4 +81,6 @@ with strict verification and no write flags.
 `gradle/dependency-floors.gradle` raises vulnerable build-tool modules (Netty,
 Bouncy Castle, FreeMarker) to their fixed releases in every Android Gradle
 root, including detached Lint configurations. Remove a floor once the plugins
-that bring the module resolve a fixed release on their own.
+that bring the module resolve a fixed release on their own. The
+`checkDependencyFloors` task, part of `just android check`, checks which
+versions the floors raise.
