@@ -11,6 +11,7 @@ pluginManagement {
         mavenCentral()
     }
 }
+apply from: 'gradle/dependency-floors.gradle'
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)

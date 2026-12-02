@@ -51,7 +51,11 @@ def main():
             consumer = Path(folder)
             shutil.copytree(SDK / "dev/release-consumer", consumer, dirs_exist_ok=True)
             (consumer / "gradle").mkdir()
-            for name in ("toolchain.properties", "android-ndk.gradle"):
+            for name in (
+                "toolchain.properties",
+                "android-ndk.gradle",
+                "dependency-floors.gradle",
+            ):
                 shutil.copyfile(SDK / "gradle" / name, consumer / "gradle" / name)
             shutil.copyfile(SDK / "gradle.properties", consumer / "gradle.properties")
             inventory.write(
