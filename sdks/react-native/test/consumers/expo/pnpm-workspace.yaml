@@ -3,6 +3,8 @@ includeWorkspaceRoot: true
 nodeLinker: hoisted
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
+  # GHSA-ghv9-86vm-4v8m fixes Windows batch spawning.
+  - "cross-spawn@7.1.2"
   - "react-native@0.88.0"
   - "@react-native/asset-utils@0.88.0"
   - "@react-native/babel-plugin-codegen@0.88.0"
