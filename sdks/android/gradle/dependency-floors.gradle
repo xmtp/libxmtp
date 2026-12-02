@@ -11,15 +11,13 @@ def floors = [
 ]
 
 def numbers = { String version -> version.findAll(/\d+/).collect { it as int } }
-def prerelease = { String version ->
-    version.split(/[.\-_+]/).any { it ==~ /(?i)(alpha|beta|rc|cr|m|milestone|snapshot|preview|ea)\d*/ }
-}
+def release = { String version -> version ==~ /\d+(\.\d+)*(\.Final)?/ }
 def below = { String group, String version ->
     def floor = floors[group]
     if (!floor || !version) return false
     def (a, b) = [numbers(version), numbers(floor)]
     def difference = [a, b].transpose().collect { x, y -> x <=> y }.find { it != 0 } ?: 0
-    difference < 0 || (difference == 0 && (a.size() < b.size() || prerelease(version)))
+    difference < 0 || (difference == 0 && (a.size() < b.size() || !release(version)))
 }
 
 gradle.allprojects { project ->
