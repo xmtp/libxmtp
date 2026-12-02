@@ -1,3 +1,4 @@
 pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral() } }
+apply from: '../../../../../sdks/android/gradle/dependency-floors.gradle'
 dependencyResolutionManagement { repositories { google(); mavenCentral() } }
 rootProject.name = 'xmtp-benchmark'

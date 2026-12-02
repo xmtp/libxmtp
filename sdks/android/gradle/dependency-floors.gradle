@@ -1,0 +1,47 @@
+// Raise build-tool dependencies to releases that fix known advisories. These
+// modules reach only Gradle plugin, documentation, lint and test-runner
+// graphs, never the AAR or APK. Every Android settings script applies this
+// file. The resolution rule covers declared dependencies in every project and
+// buildscript configuration. The component rule also covers transitive
+// dependencies in detached configurations, such as the Android Lint classpath.
+def floors = [
+    'io.netty': '4.1.137.Final',
+    'org.bouncycastle': '1.85',
+    'org.freemarker': '2.3.35',
+]
+
+def numbers = { String version -> version.findAll(/\d+/).collect { it as int } }
+def below = { String group, String version ->
+    def floor = floors[group]
+    if (!floor || !version) return false
+    def (a, b) = [numbers(version), numbers(floor)]
+    def difference = [a, b].transpose().collect { x, y -> x <=> y }.find { it != 0 }
+    (difference ?: a.size() <=> b.size()) < 0
+}
+
+gradle.allprojects { project ->
+    [project.buildscript.configurations, project.configurations].each { container ->
+        container.configureEach {
+            resolutionStrategy.eachDependency { details ->
+                if (below(details.requested.group, details.requested.version)) {
+                    details.useVersion(floors[details.requested.group])
+                    details.because('security fix floor (sdks/android/gradle/dependency-floors.gradle)')
+                }
+            }
+        }
+    }
+    [project.buildscript.dependencies, project.dependencies].each { handler ->
+        handler.components.all { component ->
+            component.allVariants {
+                withDependencies { dependencies ->
+                    dependencies.each { dependency ->
+                        if (below(dependency.group, dependency.versionConstraint.requiredVersion)) {
+                            dependency.version { require(floors[dependency.group]) }
+                            dependency.because('security fix floor (sdks/android/gradle/dependency-floors.gradle)')
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
