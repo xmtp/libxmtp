@@ -56,6 +56,9 @@ overrides:
   # Must match nixpkgs playwright-driver and the catalog below.
   playwright: 1.61.1
   playwright-core: 1.61.1
+  # vercel's @vercel/fun and @mapbox/node-pre-gyp pin tar 6 and 7, which only 8.0.2+ fixes.
+  # Deploys never run their tar code paths: fun's runtime installers or pre-gyp install/package.
+  tar: 8.0.2
 
 catalog:
   "@playwright/test": "1.61.1"
