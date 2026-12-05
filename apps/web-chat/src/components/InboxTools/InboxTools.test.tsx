@@ -163,6 +163,40 @@ describe("InboxTools query state", () => {
     unmount();
   });
 
+  it("sorts installations by full nanosecond precision with missing timestamps last", async () => {
+    const older = {
+      ...installation,
+      id: "older",
+      createdAt: new Timestamp(1_700_000_000_000_000_000n),
+    };
+    const missing = {
+      ...installation,
+      id: "missing",
+      createdAt: undefined,
+    };
+    const newer = {
+      ...installation,
+      id: "newer",
+      createdAt: new Timestamp(1_700_000_000_000_000_001n),
+    };
+    vi.spyOn(Client, "inboxStates").mockResolvedValue([
+      {
+        ...inboxState,
+        installations: [older, missing, newer],
+      },
+    ]);
+
+    render(view());
+    fireEvent.click(screen.getByRole("button", { name: "Find installations" }));
+
+    await screen.findByText("newer");
+    const installationIds = screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => row.querySelector("td:nth-child(2)")?.textContent);
+    expect(installationIds).toEqual(["newer", "older", "missing"]);
+  });
+
   it("clears the selection when refresh fails after a successful revoke", async () => {
     const fetch = vi
       .spyOn(Client, "inboxStates")
