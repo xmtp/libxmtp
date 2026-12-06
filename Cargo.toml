@@ -171,6 +171,7 @@ reqwest = { version = "0.13.4", default-features = false, features = [
 rstest = "0.26"
 rstest_reuse = "0.7.0"
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
+rustls-platform-verifier = "0.7.1"
 schemars = "=1.2.1"
 semver = "1.0"
 sentry = { version = "0.49", default-features = false, features = [
@@ -280,6 +281,7 @@ wasm-bindgen-futures = "0.4.76"
 wasm-bindgen-test = "0.3.76"
 web-sys = "0.3"
 web-time = "1.1"
+webpki-root-certs = "1"
 webpki-roots = "1"
 zeroize = "1.9"
 
