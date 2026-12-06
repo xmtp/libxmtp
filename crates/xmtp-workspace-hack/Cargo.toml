@@ -222,6 +222,7 @@ zeroize = { version = "1", features = ["zeroize_derive"] }
 [target.x86_64-unknown-linux-gnu.dependencies]
 aho-corasick = { version = "1", default-features = false, features = ["perf-literal", "std"] }
 alloy-provider = { version = "2", default-features = false, features = ["anvil-node"] }
+base64 = { version = "0.23" }
 bitflags = { version = "2", default-features = false, features = ["std"] }
 crossbeam-utils = { version = "0.8" }
 diesel = { git = "https://github.com/ephemerahq/diesel", branch = "coda/copy-to-sqlite", default-features = false, features = ["r2d2"] }
@@ -237,6 +238,7 @@ opentelemetry = { version = "0.32", features = ["testing"] }
 opentelemetry_sdk = { version = "0.32", features = ["rt-tokio", "testing"] }
 proptest = { version = "1", default-features = false, features = ["bit-set", "timeout"] }
 rand-274715c4dabd11b0 = { package = "rand", version = "0.9" }
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider", "stream"] }
 rustix = { version = "1", features = ["fs", "process", "termios", "time"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
@@ -252,6 +254,7 @@ typenum = { version = "1", default-features = false, features = ["const-generics
 [target.x86_64-unknown-linux-gnu.build-dependencies]
 aho-corasick = { version = "1", default-features = false, features = ["perf-literal", "std"] }
 alloy-provider = { version = "2", default-features = false, features = ["anvil-node"] }
+base64 = { version = "0.23" }
 bitflags = { version = "2", default-features = false, features = ["std"] }
 crossbeam-utils = { version = "0.8" }
 diesel = { git = "https://github.com/ephemerahq/diesel", branch = "coda/copy-to-sqlite", default-features = false, features = ["r2d2"] }
@@ -268,6 +271,7 @@ opentelemetry = { version = "0.32", features = ["testing"] }
 opentelemetry_sdk = { version = "0.32", features = ["rt-tokio", "testing"] }
 proptest = { version = "1", default-features = false, features = ["bit-set", "timeout"] }
 rand-274715c4dabd11b0 = { package = "rand", version = "0.9" }
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider", "stream"] }
 rustix = { version = "1", features = ["fs", "process", "termios", "time"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

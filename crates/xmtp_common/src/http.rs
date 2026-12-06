@@ -15,7 +15,7 @@
 ///
 /// So on Android we hand reqwest a rustls config built from the bundled webpki roots and
 /// the platform verifier is never constructed. This mirrors `xmtp_api_grpc`, which
-/// already forces webpki roots for the gRPC channel on Android and iOS.
+/// already forces webpki roots for the gRPC channel on Android.
 ///
 /// Other platforms keep reqwest's default behaviour: the platform verifier works there
 /// without any initialization, and it honours user- and enterprise-installed CAs.
