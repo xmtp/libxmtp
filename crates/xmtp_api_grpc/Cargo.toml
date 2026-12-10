@@ -26,18 +26,21 @@ xmtp_logging.workspace = true
 xmtp_proto.workspace = true
 
 
-# Anything but iOS, Android & WASM will use either webpki or native.
-# If native certs are not found, it will fallback to webpki
-[target.'cfg(not(any(target_os = "android", target_os = "ios", target_family = "wasm", target_os = "unknown")))'.dependencies]
+# Native platforms except Android use the OS verifier augmented with bundled
+# webpki roots, preserving public-Web PKI compatibility when the OS store is
+# unavailable or incomplete.
+[target.'cfg(not(any(target_os = "android", target_family = "wasm", target_os = "unknown")))'.dependencies]
+rustls.workspace = true
+rustls-platform-verifier.workspace = true
+webpki-root-certs.workspace = true
 tonic = { workspace = true, features = [
   "default",
-  "tls-native-roots",
-  "tls-webpki-roots",
   "tls-ring",
+  "tls-webpki-roots",
 ] }
 
-# Force Android + iOS to use webki
-[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+# Android cannot use rustls-platform-verifier without host-app JVM setup.
+[target.'cfg(target_os = "android")'.dependencies]
 tonic = { workspace = true, features = [
   "default",
   "tls-webpki-roots",
@@ -70,6 +73,11 @@ tokio = { workspace = true }
 pbjson-types.workspace = true
 tokio-stream.workspace = true
 hyper-util.workspace = true
+
+[target.'cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))'.dev-dependencies]
+rcgen = { version = "0.14.10", default-features = false, features = ["pem", "ring"] }
+tempfile.workspace = true
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
 getrandom = { workspace = true, features = ["wasm_js"] }

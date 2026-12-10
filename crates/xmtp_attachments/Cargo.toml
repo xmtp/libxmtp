@@ -39,7 +39,7 @@ hyper = { workspace = true, features = ["client", "http1"] }
 hyper-util = { workspace = true, features = ["tokio"] }
 reqwest.workspace = true
 rustls.workspace = true
-rustls-platform-verifier = "0.7"
+rustls-platform-verifier.workspace = true
 tracing.workspace = true
 tokio = { workspace = true, features = [
   "fs",
