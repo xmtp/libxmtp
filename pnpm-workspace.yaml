@@ -32,6 +32,8 @@ pmOnFail: error
 verifyDepsBeforeRun: warn
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
+  # GHSA-ghv9-86vm-4v8m fixes Windows batch spawning.
+  - "cross-spawn@7.1.2"
   - "@xmtp/*"
   # The approved RN baseline was released inside the normal delay window.
   - "react-native@0.88.0"
