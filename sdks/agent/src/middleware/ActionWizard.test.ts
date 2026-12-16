@@ -644,4 +644,66 @@ describe("ActionWizard", () => {
       });
     });
   });
+
+  describe("intent routing", () => {
+    type Content = { kind: string; value: unknown };
+
+    /** A minimal context: the wizard only reads the sender, conversation and content. */
+    function context(content: Content) {
+      return {
+        conversation: {
+          id: "conversation-1",
+          sendActions: vi.fn(),
+          sendText: vi.fn(),
+        },
+        message: { senderInboxId: "sender-1", content },
+        isText: () => content.kind === "text",
+        content: content.value,
+      } as never;
+    }
+
+    function intent(id: string, actionId: string) {
+      return context({ kind: "intent", value: { id, actionId } });
+    }
+
+    function twoStepWizard(onComplete = vi.fn()) {
+      const wizard = new ActionWizard("setup").onComplete(onComplete);
+      wizard
+        .select("color", {
+          description: "Pick a color",
+          actions: [{ id: "red", label: "Red" }],
+        })
+        .select("size", {
+          description: "Pick a size",
+          actions: [{ id: "small", label: "Small" }],
+        });
+      return wizard;
+    }
+
+    it("ignores an intent from an earlier step's buttons", async () => {
+      const onComplete = vi.fn();
+      const middleware = twoStepWizard(onComplete).middleware();
+      const next = vi.fn();
+
+      await middleware(context({ kind: "text", value: "/setup" }), next);
+      await middleware(intent("setup:color", "red"), next);
+      // The step 1 message is still in the chat; the user clicks it again.
+      await middleware(intent("setup:color", "red"), next);
+
+      expect(onComplete).not.toHaveBeenCalled();
+      expect(next).toHaveBeenCalledTimes(1);
+    });
+
+    it("passes an intent for another wizard to the next middleware", async () => {
+      const onComplete = vi.fn();
+      const middleware = twoStepWizard(onComplete).middleware();
+      const next = vi.fn();
+
+      await middleware(context({ kind: "text", value: "/setup" }), next);
+      await middleware(intent("other:choice", "yes"), next);
+
+      expect(onComplete).not.toHaveBeenCalled();
+      expect(next).toHaveBeenCalledTimes(1);
+    });
+  });
 });

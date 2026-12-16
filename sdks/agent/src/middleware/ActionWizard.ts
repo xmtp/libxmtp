@@ -275,12 +275,18 @@ export class ActionWizard<ContentTypes = unknown> {
       }
 
       if (ctx.message.content.kind === "intent" && ctx.content) {
-        const { actionId } = ctx.message.content.value;
+        const { id, actionId } = ctx.message.content.value;
         if (this.#cancelLabel && actionId === CANCEL_ACTION_ID) {
           await this.#handleCancel(key, ctx);
           return;
         }
-        if (step.type === "select") {
+        // Only an intent for the current step's Actions message answers it.
+        // Earlier steps' buttons and other wizards' buttons stay in the
+        // conversation and pass through to the next middleware.
+        if (
+          step.type === "select" &&
+          id === ActionWizard.stepKey(this.#id, step.id)
+        ) {
           session.answers[step.id] = actionId;
           await this.#advance(key, ctx);
           return;

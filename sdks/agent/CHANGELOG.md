@@ -14,6 +14,10 @@
 - An `XmtpError.Storage` for a database written in an older, unsupported format now has the Rust cause code in `details.code`: `StorageError::PreTransitionDatabase`, `StorageError::OldStreamDatabase`, `StorageError::OldEncodingDatabase` (a database written before the CBOR storage format) or `StorageError::LegacyGroupDatabase` (a database that holds groups from before keyed group ids). Other storage errors keep the code `Storage`. Match the code, not the message.
 - `streamAllMessages` now excludes denied conversations when no consent list is set. Pass an explicit consent list to include them.
 
+### Patch Changes
+
+- `ActionWizard` now answers a select step only from an intent for that step's Actions message. A button from an earlier step, or from another wizard, no longer completes the current step; it passes to the next middleware.
+
 ## 2.3.0
 
 ### Minor Changes
