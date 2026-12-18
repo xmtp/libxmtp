@@ -9,8 +9,8 @@
 let
   fixture = ../../sdks/react-native/test/consumers + "/${consumer}";
   hashes = {
-    bare = "sha256-6e+V5SjTFo2xKjjxrTEeyLikpCqCOtteNWl/rE43lMk=";
-    expo = "sha256-OLw8Ubti/Sbr8U5t85kQ7jzKr//4ejaqx4oXES9rupg=";
+    bare = "sha256-BirrOL1KAYfNBHOgdeKHF3aSKgwaLeC6hNXmvlMguRE=";
+    expo = "sha256-ZUGSDk//YTBJ1K4CKsaaFzfC+tWWNrSfBAtX+MvX6ws=";
   };
 in
 fetchPnpmDeps {
