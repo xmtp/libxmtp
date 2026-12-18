@@ -71,7 +71,7 @@ required-features = ["xmtp_cryptography/test-utils"]
 
 [build-dependencies]
 tonic-prost-build = "0.14"
-walkdir = "2.5"
+walkdir = "3.0"
 pbjson-build = "0.9"
 tonic = { workspace = true, features = ["codegen"] }
 

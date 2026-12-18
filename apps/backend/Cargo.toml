@@ -54,7 +54,7 @@ hyper-util = { workspace = true, features = [
   "tokio",
 ] }
 ipnet.workspace = true
-jsonwebtoken = { version = "10", default-features = false, features = [
+jsonwebtoken = { version = "11", default-features = false, features = [
   "rust_crypto",
   "use_pem",
 ] }
