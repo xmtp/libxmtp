@@ -2,11 +2,7 @@ version: 2
 updates:
   # Maintain dependencies for cargo
   - package-ecosystem: "cargo"
-    directories:
-      - "/"
-      - "/crates/*"
-      - "/bindings/*"
-      - "/apps/*"
+    directory: "/"
     schedule:
       interval: "weekly"
     groups:
