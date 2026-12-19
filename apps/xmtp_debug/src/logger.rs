@@ -201,32 +201,39 @@ fn guarded_registry() -> impl Subscriber + for<'a> LookupSpan<'a> {
         .with(ErrorLayer::default())
 }
 
-fn human_layer<S, W>(filter: EnvFilter, show_fields: bool, writer: W, ansi: bool) -> impl Layer<S>
+fn human_layer<S, W>(
+    filter: EnvFilter,
+    show_fields: bool,
+    writer: W,
+    terminal: bool,
+) -> impl Layer<S>
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
     W: for<'writer> MakeWriter<'writer> + Send + Sync + 'static,
 {
-    let layer = tracing_subscriber::fmt::layer()
-        .without_time()
-        .with_ansi(ansi)
-        .map_event_format(|_| PrettyTarget)
-        .fmt_fields({
-            let fun = format::debug_fn(move |writer, field, value| {
-                if field.name() == "message" {
-                    write!(writer, "{:?}", value.white())
-                } else {
-                    if show_fields {
-                        write!(writer, "{} {:?}", field.bold(), value.white())?;
-                    }
-                    Ok(())
-                }
-            });
-            if show_fields {
-                fun.delimited("\n\t")
-            } else {
-                fun.delimited("")
+    let layer = tracing_subscriber::fmt::layer().without_time();
+    // On a terminal keep the formatter's NO_COLOR-aware default.
+    let layer = if terminal {
+        layer
+    } else {
+        layer.with_ansi(false)
+    };
+    let layer = layer.map_event_format(|_| PrettyTarget).fmt_fields({
+        let fun = format::debug_fn(move |writer, field, value| {
+            match (field.name(), show_fields, writer.has_ansi_escapes()) {
+                ("message", _, true) => write!(writer, "{:?}", value.white()),
+                ("message", _, false) => write!(writer, "{value:?}"),
+                (_, true, true) => write!(writer, "{} {:?}", field.bold(), value.white()),
+                (_, true, false) => write!(writer, "{field} {value:?}"),
+                _ => Ok(()),
             }
         });
+        if show_fields {
+            fun.delimited("\n\t")
+        } else {
+            fun.delimited("")
+        }
+    });
 
     layer.with_writer(writer).with_filter(filter)
 }
@@ -281,6 +288,21 @@ mod tests {
         fn flush(&mut self) -> std::io::Result<()> {
             Ok(())
         }
+    }
+
+    #[xmtp_common::test(unwrap_try = true)]
+    fn redirected_human_output_has_no_ansi_in_fields_or_message() {
+        let capture = Capture::default();
+        let writer = capture.clone();
+        let layer = human_layer(EnvFilter::new("info"), true, move || writer.clone(), false);
+        tracing::subscriber::with_default(tracing_subscriber::registry().with(layer), || {
+            tracing::info!(target: "xdbg", count = 42, "completed");
+        });
+        let output = String::from_utf8(capture.0.lock().unwrap().clone())?;
+        for expected in ["xdbg", "count 42", "completed"] {
+            assert!(output.contains(expected), "{output:?}");
+        }
+        assert!(!output.contains('\x1b'), "{output:?}");
     }
 
     /// An output layer whose filter enables every OpenMLS TRACE event, as

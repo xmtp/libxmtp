@@ -26,8 +26,9 @@ dev/nix-shell 'XMTP_TEST_LOGGING=false just test crate xmtp_mls'
 ```
 
 `STRUCTURED=1` produces JSON lines. `SHOW_SPAN_FIELDS=1` includes tracing span
-fields. `XMTP_TEST_LOGGING=false` disables test logging; `CI=true` also disables
-it.
+fields. Set `NO_COLOR=1` to keep human-readable logs without ANSI colors in
+tests, `xdbg`, and the native stdout formatter. `XMTP_TEST_LOGGING=false`
+disables test logging; `CI=true` also disables it.
 
 Give each test client a name so you can match it to its log lines.
 `tester!(alix)` sets the name. For a client built by hand, use the builder:

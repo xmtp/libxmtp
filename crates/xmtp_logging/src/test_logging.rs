@@ -9,7 +9,7 @@
 //! - `STRUCTURED=true|1` — emit JSON logs.
 //! - `SHOW_SPAN_FIELDS=true|1` — include span/event fields (other than the
 //!   message) in the default compact human output.
-//! - otherwise — a compact, human-readable, ANSI-colored layer.
+//! - `NO_COLOR` — a non-empty value disables ANSI in compact human output.
 //!
 //! The env-filter defaults to `INFO` and is read from `RUST_LOG` via
 //! [`tracing_subscriber::EnvFilter::from_env`].
@@ -81,7 +81,6 @@ where
             .then(|| {
                 fmt::layer()
                     .compact()
-                    .with_ansi(true)
                     .with_file(true)
                     .with_line_number(true)
                     .with_target(false)
