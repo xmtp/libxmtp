@@ -123,9 +123,18 @@ export const InboxTools: React.FC = () => {
       credentials: authCallback,
       url: backendUrl,
     });
-    return inboxState[0].installations.toSorted(
-      (a, b) => Number(b.createdAt?.ns ?? 0) - Number(a.createdAt?.ns ?? 0),
-    );
+    return inboxState[0].installations.toSorted((a, b) => {
+      // Missing timestamps are treated as the oldest possible value.
+      const aCreatedAt = a.createdAt?.ns ?? 0n;
+      const bCreatedAt = b.createdAt?.ns ?? 0n;
+      if (aCreatedAt > bCreatedAt) {
+        return -1;
+      }
+      if (aCreatedAt < bCreatedAt) {
+        return 1;
+      }
+      return 0;
+    });
   }, [inboxId, backendUrl, authCallback]);
 
   const handleFindInstallations = useCallback(async () => {
