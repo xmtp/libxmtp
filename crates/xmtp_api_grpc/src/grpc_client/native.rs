@@ -2,6 +2,8 @@ use crate::error::GrpcBuilderError;
 use http::Request;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
+#[cfg(not(target_os = "android"))]
+use std::sync::Arc;
 use std::time::Duration;
 use tonic::transport::{Channel, ClientTlsConfig, Endpoint};
 use tonic::{body::Body, client::GrpcService};
@@ -162,12 +164,11 @@ pub(crate) fn apply_channel_options(endpoint: Endpoint, limit: u64) -> Endpoint 
 
 /// Cache of fully-built TLS endpoints, keyed by `(host, rate_limit)`.
 ///
-/// Building the endpoint runs `ClientTlsConfig::with_enabled_roots()`, which
-/// makes tonic call `rustls_native_certs::load_native_certs()` and parse the
-/// whole OS trust store into a rustls `ClientConfig` on *every* call. On macOS
-/// that read is serialized through Security.framework (~40ms each), so callers
-/// that create many clients (e.g. loading 100 identities, each building an
-/// api + sync channel) paid it hundreds of times.
+/// Building the endpoint creates the platform certificate verifier. On Linux,
+/// that loads and parses the OS trust store; on Apple and Windows it prepares
+/// the native trust API. Callers that create many clients (e.g. loading 100
+/// identities, each building an api + sync channel) should pay that cost once
+/// per cache key rather than once per channel.
 ///
 /// The built `Endpoint` owns an `Arc<ClientConfig>` with the parsed roots, so
 /// caching it and calling `connect_lazy()` on a clone pays that cost once per
@@ -177,6 +178,52 @@ pub(crate) fn apply_channel_options(endpoint: Endpoint, limit: u64) -> Endpoint 
 static TLS_ENDPOINTS: LazyLock<Mutex<HashMap<(String, u64), Endpoint>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
+#[cfg(not(target_os = "android"))]
+fn platform_tls_verifier() -> Result<rustls_platform_verifier::Verifier, rustls::Error> {
+    // Match rustls/tonic's provider selection while preserving a provider the
+    // host process installed (for example AWS-LC/FIPS). If none is installed,
+    // install Ring just as tonic's `tls-ring` feature would do when building
+    // the surrounding ClientConfig. This keeps certificate-signature checks
+    // and the TLS connection on the same process-default provider.
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .expect("a rustls crypto provider was installed above")
+        .clone();
+
+    rustls_platform_verifier::Verifier::new_with_extra_roots(
+        webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().cloned(),
+        provider,
+    )
+}
+
+fn build_tls_endpoint(address: String, limit: u64) -> Result<Endpoint, GrpcBuilderError> {
+    let endpoint = apply_channel_options(Channel::from_shared(address)?, limit);
+
+    #[cfg(target_os = "android")]
+    {
+        Ok(endpoint.tls_config(ClientTlsConfig::new().with_webpki_roots())?)
+    }
+
+    #[cfg(not(target_os = "android"))]
+    {
+        match platform_tls_verifier() {
+            Ok(verifier) => Ok(endpoint.tls_config_with_verifier(
+                ClientTlsConfig::new(),
+                Arc::new(verifier),
+            )?),
+            Err(error) => {
+                tracing::warn!(
+                    ?error,
+                    "platform TLS verifier unavailable; using bundled webpki roots"
+                );
+                Ok(endpoint.tls_config(ClientTlsConfig::new().with_webpki_roots())?)
+            }
+        }
+    }
+}
+
 #[tracing::instrument(level = "trace", skip_all)]
 pub fn create_tls_channel(address: String, limit: u64) -> Result<Channel, GrpcBuilderError> {
     // Hold the lock across the (one-time, per-key) build so concurrent callers
@@ -185,8 +232,7 @@ pub fn create_tls_channel(address: String, limit: u64) -> Result<Channel, GrpcBu
     let endpoint = match endpoints.get(&(address.clone(), limit)) {
         Some(endpoint) => endpoint.clone(),
         None => {
-            let endpoint = apply_channel_options(Channel::from_shared(address.clone())?, limit)
-                .tls_config(ClientTlsConfig::new().with_enabled_roots())?;
+            let endpoint = build_tls_endpoint(address.clone(), limit)?;
             endpoints.insert((address, limit), endpoint.clone());
             endpoint
         }
@@ -199,12 +245,138 @@ mod keepalive_tests {
     use super::*;
     use std::collections::HashMap;
 
+    #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+    fn wait_for_child(
+        mut child: std::process::Child,
+        timeout: Duration,
+    ) -> std::io::Result<std::process::ExitStatus> {
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            if let Some(status) = child.try_wait()? {
+                return Ok(status);
+            }
+            if std::time::Instant::now() >= deadline {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    "TLS test child timed out",
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
     fn lookup(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
         let map: HashMap<String, String> = pairs
             .iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect();
         move |key: &str| map.get(key).cloned()
+    }
+
+    #[cfg(not(target_os = "android"))]
+    #[xmtp_common::test(unwrap_try = true)]
+    fn platform_tls_endpoint_builds() {
+        let _endpoint = build_tls_endpoint("https://example.com".to_owned(), 1)?;
+    }
+
+    #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+    #[xmtp_common::test(unwrap_try = true)]
+    fn platform_tls_verifier_uses_bundled_roots_without_platform_store() {
+        const CHILD_ENV: &str = "XMTP_BUNDLED_TLS_ROOTS_TEST_CHILD";
+
+        if std::env::var_os(CHILD_ENV).is_some() {
+            let _verifier = platform_tls_verifier()?;
+        } else {
+            let directory = tempfile::tempdir()?;
+            let empty_file = directory.path().join("empty-ca.pem");
+            let empty_directory = directory.path().join("empty-ca-directory");
+            std::fs::write(&empty_file, [])?;
+            std::fs::create_dir(&empty_directory)?;
+
+            let test_name = "grpc_client::native::keepalive_tests::platform_tls_verifier_uses_bundled_roots_without_platform_store";
+            let mut command = std::process::Command::new(std::env::current_exe()?);
+            let child = command
+                .arg(test_name)
+                .arg("--exact")
+                .arg("--nocapture")
+                .env(CHILD_ENV, "1")
+                .env("SSL_CERT_FILE", empty_file)
+                .env("SSL_CERT_DIR", empty_directory)
+                .spawn()?;
+
+            assert!(wait_for_child(child, Duration::from_secs(10))?.success());
+        }
+    }
+
+    #[cfg(all(unix, not(target_vendor = "apple"), not(target_os = "android")))]
+    #[xmtp_common::test(unwrap_try = true)]
+    async fn platform_tls_endpoint_trusts_platform_ca() {
+        const CHILD_ENV: &str = "XMTP_PLATFORM_TLS_TEST_CHILD";
+        const ADDRESS_ENV: &str = "XMTP_PLATFORM_TLS_TEST_ADDRESS";
+
+        if std::env::var_os(CHILD_ENV).is_some() {
+            let address = std::env::var(ADDRESS_ENV)?;
+            let endpoint = build_tls_endpoint(format!("https://localhost:{address}"), 1)?;
+            let _ = endpoint.connect().await;
+        } else {
+            xmtp_cryptography::install_crypto_provider();
+            let ca_key = rcgen::KeyPair::generate()?;
+            let mut ca_params = rcgen::CertificateParams::new(vec!["gRPC test CA".into()])?;
+            ca_params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+            ca_params.key_usages = vec![
+                rcgen::KeyUsagePurpose::DigitalSignature,
+                rcgen::KeyUsagePurpose::KeyCertSign,
+            ];
+            let ca = rcgen::CertifiedIssuer::self_signed(ca_params, ca_key)?;
+
+            let leaf_key = rcgen::KeyPair::generate()?;
+            let mut leaf_params = rcgen::CertificateParams::new(vec!["localhost".into()])?;
+            leaf_params.is_ca = rcgen::IsCa::ExplicitNoCa;
+            leaf_params.key_usages = vec![rcgen::KeyUsagePurpose::DigitalSignature];
+            leaf_params.extended_key_usages = vec![rcgen::ExtendedKeyUsagePurpose::ServerAuth];
+            let leaf = leaf_params.signed_by(&leaf_key, &ca)?;
+
+            let mut server_config = rustls::ServerConfig::builder()
+                .with_no_client_auth()
+                .with_single_cert(
+                    vec![leaf.der().clone(), ca.der().clone()],
+                    rustls::pki_types::PrivatePkcs8KeyDer::from(leaf_key.serialize_der()).into(),
+                )?;
+            server_config.alpn_protocols = vec![b"h2".to_vec()];
+            let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(server_config));
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+            let address = listener.local_addr()?;
+            let server = tokio::spawn(async move {
+                let (socket, _) = listener.accept().await?;
+                acceptor.accept(socket).await
+            });
+
+            let directory = tempfile::tempdir()?;
+            let ca_file = directory.path().join("platform-ca.pem");
+            std::fs::write(&ca_file, ca.pem())?;
+            let test_name =
+                "grpc_client::native::keepalive_tests::platform_tls_endpoint_trusts_platform_ca";
+            let child = tokio::task::spawn_blocking(move || {
+                let mut command = std::process::Command::new(std::env::current_exe()?);
+                let child = command
+                    .arg(test_name)
+                    .arg("--exact")
+                    .arg("--nocapture")
+                    .env(CHILD_ENV, "1")
+                    .env(ADDRESS_ENV, address.port().to_string())
+                    .env("SSL_CERT_FILE", ca_file)
+                    .env_remove("SSL_CERT_DIR")
+                    .spawn()?;
+                wait_for_child(child, Duration::from_secs(10))
+            });
+
+            let tls = xmtp_common::time::timeout(Duration::from_secs(10), server).await???;
+            assert_eq!(tls.get_ref().1.alpn_protocol(), Some(b"h2".as_slice()));
+            drop(tls);
+            assert!(child.await??.success());
+        }
     }
 
     #[test]
