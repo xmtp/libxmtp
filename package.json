@@ -13,8 +13,8 @@
   },
   "devDependencies": {
     "oxfmt": "catalog:",
-    "oxlint": "1.83.0",
-    "oxlint-tsgolint": "7.0.2001",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.1.2000",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },
