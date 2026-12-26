@@ -52,7 +52,7 @@ xmtp_mls.workspace = true
 xmtp_proto.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-uniffi = { version = "=0.32.2", default-features = false, features = ["tokio"] }
+uniffi = { version = "=0.33.0", default-features = false, features = ["tokio"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 uniffi = { version = "=0.32.2", default-features = false, features = [

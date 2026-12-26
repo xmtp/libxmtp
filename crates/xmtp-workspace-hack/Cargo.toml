@@ -32,7 +32,7 @@ alloy-transport-http = { version = "2", default-features = false, features = ["r
 block-buffer = { version = "0.12", default-features = false, features = ["zeroize"] }
 bytes = { version = "1", features = ["serde"] }
 chrono = { version = "0.4", features = ["serde"] }
-cipher = { version = "0.4", default-features = false, features = ["zeroize"] }
+cipher = { version = "0.5", default-features = false, features = ["zeroize"] }
 clap = { version = "4", features = ["derive", "env"] }
 clap_builder = { version = "4", default-features = false, features = ["color", "env", "help", "std", "suggestions", "usage"] }
 const-hex = { version = "1", features = ["core-error", "serde"] }
@@ -43,7 +43,7 @@ derive_more = { version = "2", default-features = false, features = ["add", "add
 diesel = { git = "https://github.com/ephemerahq/diesel", branch = "coda/copy-to-sqlite", default-features = false, features = ["32-column-tables", "returning_clauses_for_sqlite_3_35", "serde_json"] }
 digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["mac", "oid", "std"] }
 digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["alloc", "mac", "oid", "zeroize"] }
-ed25519-dalek = { version = "2", features = ["digest", "rand_core"] }
+ed25519-dalek = { version = "3", features = ["digest", "rand_core"] }
 either = { version = "1", features = ["serde", "use_std"] }
 elliptic-curve = { version = "0.13", default-features = false, features = ["ecdh", "hazmat", "jwk", "pem", "std"] }
 form_urlencoded = { version = "1" }
@@ -62,7 +62,7 @@ hybrid-array = { version = "0.4", default-features = false, features = ["alloc",
 hyper = { version = "1", features = ["client", "http1", "http2"] }
 idna = { version = "1" }
 indexmap = { version = "2", features = ["serde"] }
-itertools = { version = "0.14" }
+itertools = { version = "0.15" }
 k256 = { version = "0.13", default-features = false, features = ["ecdh", "ecdsa", "std"] }
 libcrux-ecdh-42067ae6dcec6957 = { package = "libcrux-ecdh", version = "0.0.8", default-features = false, features = ["std"] }
 libcrux-ecdh-809e0a33c67ce633 = { package = "libcrux-ecdh", version = "0.0.9", default-features = false, features = ["std"] }
@@ -90,7 +90,7 @@ regex = { version = "1" }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf-inline", "perf-literal", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
 ruint = { version = "1", default-features = false, features = ["alloy-rlp", "rand-09", "serde", "std"] }
-sec1 = { version = "0.7", features = ["pem", "serde", "std", "subtle"] }
+sec1 = { version = "0.8", features = ["pem", "serde", "std", "subtle"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", default-features = false, features = ["alloc", "rc", "result", "std"] }
 serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
@@ -133,7 +133,7 @@ block-buffer = { version = "0.12", default-features = false, features = ["zeroiz
 bytes = { version = "1", features = ["serde"] }
 cc = { version = "1", default-features = false, features = ["parallel"] }
 chrono = { version = "0.4", features = ["serde"] }
-cipher = { version = "0.4", default-features = false, features = ["zeroize"] }
+cipher = { version = "0.5", default-features = false, features = ["zeroize"] }
 clap = { version = "4", features = ["derive", "env"] }
 clap_builder = { version = "4", default-features = false, features = ["color", "env", "help", "std", "suggestions", "usage"] }
 const-hex = { version = "1", features = ["core-error", "serde"] }
@@ -145,7 +145,7 @@ diesel = { git = "https://github.com/ephemerahq/diesel", branch = "coda/copy-to-
 diesel_derives = { git = "https://github.com/ephemerahq/diesel", branch = "coda/copy-to-sqlite", features = ["32-column-tables", "sqlite"] }
 digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["mac", "oid", "std"] }
 digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["alloc", "mac", "oid", "zeroize"] }
-ed25519-dalek = { version = "2", features = ["digest", "rand_core"] }
+ed25519-dalek = { version = "3", features = ["digest", "rand_core"] }
 either = { version = "1", features = ["serde", "use_std"] }
 elliptic-curve = { version = "0.13", default-features = false, features = ["ecdh", "hazmat", "jwk", "pem", "std"] }
 form_urlencoded = { version = "1" }
@@ -164,7 +164,7 @@ hybrid-array = { version = "0.4", default-features = false, features = ["alloc",
 hyper = { version = "1", features = ["client", "http1", "http2"] }
 idna = { version = "1" }
 indexmap = { version = "2", features = ["serde"] }
-itertools = { version = "0.14" }
+itertools = { version = "0.15" }
 k256 = { version = "0.13", default-features = false, features = ["ecdh", "ecdsa", "std"] }
 libcrux-ecdh-42067ae6dcec6957 = { package = "libcrux-ecdh", version = "0.0.8", default-features = false, features = ["std"] }
 libcrux-ecdh-809e0a33c67ce633 = { package = "libcrux-ecdh", version = "0.0.9", default-features = false, features = ["std"] }
@@ -193,7 +193,7 @@ regex = { version = "1" }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf-inline", "perf-literal", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
 ruint = { version = "1", default-features = false, features = ["alloy-rlp", "rand-09", "serde", "std"] }
-sec1 = { version = "0.7", features = ["pem", "serde", "std", "subtle"] }
+sec1 = { version = "0.8", features = ["pem", "serde", "std", "subtle"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", default-features = false, features = ["alloc", "rc", "result", "std"] }
 serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
@@ -233,8 +233,8 @@ hyper = { version = "1", default-features = false, features = ["server"] }
 hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "http2", "native-tokio", "tls12"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "server-auto"] }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "ioctl", "no_std", "prctl"] }
-opentelemetry = { version = "0.32", features = ["testing"] }
-opentelemetry_sdk = { version = "0.32", features = ["rt-tokio", "testing"] }
+opentelemetry = { version = "0.33", features = ["testing"] }
+opentelemetry_sdk = { version = "0.33", features = ["rt-tokio", "testing"] }
 proptest = { version = "1", default-features = false, features = ["bit-set", "timeout"] }
 rand-274715c4dabd11b0 = { package = "rand", version = "0.9" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider", "stream"] }
@@ -264,8 +264,8 @@ hyper = { version = "1", default-features = false, features = ["server"] }
 hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "http2", "native-tokio", "tls12"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "server-auto"] }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "ioctl", "no_std", "prctl"] }
-opentelemetry = { version = "0.32", features = ["testing"] }
-opentelemetry_sdk = { version = "0.32", features = ["rt-tokio", "testing"] }
+opentelemetry = { version = "0.33", features = ["testing"] }
+opentelemetry_sdk = { version = "0.33", features = ["rt-tokio", "testing"] }
 proptest = { version = "1", default-features = false, features = ["bit-set", "timeout"] }
 rand-274715c4dabd11b0 = { package = "rand", version = "0.9" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider", "stream"] }
@@ -294,8 +294,8 @@ hyper = { version = "1", default-features = false, features = ["server"] }
 hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "http2", "native-tokio", "tls12"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "server-auto"] }
 libc = { version = "0.2" }
-opentelemetry = { version = "0.32", features = ["testing"] }
-opentelemetry_sdk = { version = "0.32", features = ["rt-tokio", "testing"] }
+opentelemetry = { version = "0.33", features = ["testing"] }
+opentelemetry_sdk = { version = "0.33", features = ["rt-tokio", "testing"] }
 proptest = { version = "1", default-features = false, features = ["bit-set", "timeout"] }
 rand-274715c4dabd11b0 = { package = "rand", version = "0.9" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider", "stream"] }
@@ -326,8 +326,8 @@ hyper = { version = "1", default-features = false, features = ["server"] }
 hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "http2", "native-tokio", "tls12"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "server-auto"] }
 libc = { version = "0.2" }
-opentelemetry = { version = "0.32", features = ["testing"] }
-opentelemetry_sdk = { version = "0.32", features = ["rt-tokio", "testing"] }
+opentelemetry = { version = "0.33", features = ["testing"] }
+opentelemetry_sdk = { version = "0.33", features = ["rt-tokio", "testing"] }
 proptest = { version = "1", default-features = false, features = ["bit-set", "timeout"] }
 rand-274715c4dabd11b0 = { package = "rand", version = "0.9" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider", "stream"] }
@@ -358,8 +358,8 @@ hyper-rustls = { version = "0.27", default-features = false, features = ["http1"
 hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "server-auto"] }
 libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["general", "ioctl", "no_std", "prctl"] }
-opentelemetry = { version = "0.32", features = ["testing"] }
-opentelemetry_sdk = { version = "0.32", features = ["rt-tokio", "testing"] }
+opentelemetry = { version = "0.33", features = ["testing"] }
+opentelemetry_sdk = { version = "0.33", features = ["rt-tokio", "testing"] }
 proptest = { version = "1", default-features = false, features = ["bit-set", "timeout"] }
 rand-274715c4dabd11b0 = { package = "rand", version = "0.9" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider", "stream"] }
@@ -390,8 +390,8 @@ hyper-rustls = { version = "0.27", default-features = false, features = ["http1"
 hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "server-auto"] }
 libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["general", "ioctl", "no_std", "prctl"] }
-opentelemetry = { version = "0.32", features = ["testing"] }
-opentelemetry_sdk = { version = "0.32", features = ["rt-tokio", "testing"] }
+opentelemetry = { version = "0.33", features = ["testing"] }
+opentelemetry_sdk = { version = "0.33", features = ["rt-tokio", "testing"] }
 proptest = { version = "1", default-features = false, features = ["bit-set", "timeout"] }
 rand-274715c4dabd11b0 = { package = "rand", version = "0.9" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider", "stream"] }
@@ -420,8 +420,8 @@ hyper = { version = "1", default-features = false, features = ["server"] }
 hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "http2", "native-tokio", "tls12"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "server-auto"] }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["general", "ioctl", "no_std", "prctl"] }
-opentelemetry = { version = "0.32", features = ["testing"] }
-opentelemetry_sdk = { version = "0.32", features = ["rt-tokio", "testing"] }
+opentelemetry = { version = "0.33", features = ["testing"] }
+opentelemetry_sdk = { version = "0.33", features = ["rt-tokio", "testing"] }
 proptest = { version = "1", default-features = false, features = ["bit-set", "timeout"] }
 rand-274715c4dabd11b0 = { package = "rand", version = "0.9" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider", "stream"] }
@@ -451,8 +451,8 @@ hyper = { version = "1", default-features = false, features = ["server"] }
 hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "http2", "native-tokio", "tls12"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "server-auto"] }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["general", "ioctl", "no_std", "prctl"] }
-opentelemetry = { version = "0.32", features = ["testing"] }
-opentelemetry_sdk = { version = "0.32", features = ["rt-tokio", "testing"] }
+opentelemetry = { version = "0.33", features = ["testing"] }
+opentelemetry_sdk = { version = "0.33", features = ["rt-tokio", "testing"] }
 proptest = { version = "1", default-features = false, features = ["bit-set", "timeout"] }
 rand-274715c4dabd11b0 = { package = "rand", version = "0.9" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider", "stream"] }
